@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动态表单行 · 六项修复演示</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #1f2733;
+    --muted: #6b7686;
+    --line: #e3e8f0;
+    --brand: #2f6fed;
+    --brand-dark: #1f56c4;
+    --danger: #d83a3a;
+    --danger-bg: #fdecec;
+    --ok: #1f9d63;
+    --ok-bg: #e8f7f0;
+    --warn-bg: #fff6e5;
+    --warn-ink: #8a5a00;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  .app { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { margin: 0 0 6px; font-size: 26px; }
+  header .sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+
+  .banner {
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    border: 1px solid transparent;
+  }
+  .banner.error { background: var(--danger-bg); color: var(--danger); border-color: #f3c2c2; }
+  .banner.success { background: var(--ok-bg); color: var(--ok); border-color: #bfe6d4; }
+  .banner.info { background: var(--warn-bg); color: var(--warn-ink); border-color: #f0dcb0; }
+
+  .section-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .section-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    background: #fafbfe;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+  }
+  .section-head:hover { background: #f2f5fc; }
+  .chevron { transition: transform .18s ease; color: var(--muted); font-size: 12px; }
+  .section-card.collapsed .chevron { transform: rotate(-90deg); }
+  .section-meta { margin-left: auto; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+  .section-body { padding: 6px 18px 14px; }
+  .section-card.collapsed .section-body { display: none; }
+
+  .row-card {
+    display: grid;
+    grid-template-columns: 56px 1fr auto;
+    grid-template-areas: "seq fields actions" "seq error actions";
+    gap: 4px 14px;
+    padding: 14px 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  .row-card:last-child { border-bottom: 0; }
+  .row-seq {
+    grid-area: seq;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding-top: 2px;
+  }
+  .seq-badge {
+    width: 34px; height: 34px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: #eaf0fe;
+    color: var(--brand-dark);
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .row-id { font-family: var(--mono); font-size: 10.5px; color: var(--muted); word-break: break-all; text-align: center; }
+  .row-fields { grid-area: fields; }
+  .field-label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .field-label .req { color: var(--danger); margin-left: 2px; }
+  .field-input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: inherit;
+    color: var(--ink);
+    background: #fff;
+  }
+  .field-input:focus { outline: 2px solid rgba(47, 111, 237, .25); border-color: var(--brand); }
+  .field-input.invalid { border-color: var(--danger); background: #fff7f7; }
+  .field-error { grid-area: error; color: var(--danger); font-size: 12.5px; min-height: 0; }
+  .row-actions { grid-area: actions; display: flex; align-items: flex-start; }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 9px 16px;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, transform .05s ease;
+  }
+  .btn:hover { border-color: #c6d0e0; background: #f7f9fd; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
+  .btn-success { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .btn-success:hover { background: #188354; border-color: #188354; }
+  .btn-danger-ghost { color: var(--danger); border-color: #f0c9c9; background: #fff; padding: 7px 12px; font-size: 13px; }
+  .btn-danger-ghost:hover { background: var(--danger-bg); border-color: var(--danger); }
+
+  .empty {
+    background: var(--card);
+    border: 1.5px dashed #c8d2e2;
+    border-radius: var(--radius);
+    text-align: center;
+    padding: 44px 20px;
+    margin-bottom: 14px;
+  }
+  .empty-icon { font-size: 40px; line-height: 1; margin-bottom: 10px; }
+  .empty p { margin: 4px 0; font-size: 16px; font-weight: 600; }
+  .empty .empty-hint { color: var(--muted); font-weight: 400; font-size: 13.5px; margin-bottom: 18px; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 26px; }
+
+  .payload, .notes {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 18px;
+  }
+  .payload h2, .notes h2 { margin: 0 0 10px; font-size: 16px; }
+  .payload pre {
+    margin: 0;
+    background: #0f172a;
+    color: #d7e3f4;
+    border-radius: 8px;
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .notes ol { margin: 0; padding-left: 20px; color: #33405a; font-size: 13.5px; }
+  .notes li { margin-bottom: 6px; }
+  .notes code {
+    font-family: var(--mono);
+    background: #eef2f9;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 12.5px;
+  }
+  .footer-note { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 8px; }
+  @media (max-width: 600px) {
+    .row-card { grid-template-columns: 44px 1fr; grid-template-areas: "seq fields" "seq error" "actions actions"; }
+    .row-actions { justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>动态表单 · 多行增删</h1>
+    <p class="sub">
+      修复演示：行用稳定标识绑定、序号按位置重排、校验覆盖全部字段（含收起段）、
+      添加按单次触发、零行显示空态、错误按标识映射。
+    </p>
+  </header>
+
+  <div id="banner" class="banner" role="alert" hidden></div>
+
+  <form id="dfr-form" novalidate>
+    <div id="sections"></div>
+
+    <div id="empty-state" class="empty" hidden>
+      <div class="empty-icon" aria-hidden="true">📋</div>
+      <p>还没有任何行</p>
+      <p class="empty-hint">当前表单没有可填写的行，点击下方按钮创建第一行。</p>
+      <button type="button" id="empty-add" class="btn btn-primary">＋ 添加第一行</button>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="add-btn" class="btn btn-primary">＋ 添加一行</button>
+      <button type="submit" id="submit-btn" class="btn btn-success">提交</button>
+      <button type="button" id="reset-btn" class="btn">重置演示数据</button>
+    </div>
+  </form>
+
+  <section class="payload">
+    <h2>提交载荷（全量行，包含被收起的分段）</h2>
+    <pre id="payload-out">尚未提交</pre>
+  </section>
+
+  <section class="notes">
+    <h2>六条修复如何落在这个页面上</h2>
+    <ol>
+      <li><strong>行按稳定标识</strong>：每行创建时拿到单调递增、永不复用的 <code>row.id</code>；输入框通过 <code>data-row-id</code> 与状态绑定，列表渲染的 key 语义也是 id 而非下标。删除中间行后，其余行的内容原地跟随自己的 id。</li>
+      <li><strong>序号按位置重排</strong>：卡片左上角序号每次渲染都由 <code>rows.indexOf(row) + 1</code> 现算，不存储；删行、加行后立即连续。</li>
+      <li><strong>校验按全量字段</strong>：提交校验遍历 <code>rows</code> 全部行，不看分段是否收起；初始“联系方式”段是收起的，其中两个空必填仍会被报出并自动展开。</li>
+      <li><strong>添加按单次触发</strong>：添加按钮在一次触发突发内加锁并禁用，300ms 冷却后才恢复；快速双击只会产生一行。标识分配器本身单调唯一，双保险。</li>
+      <li><strong>空态按行数显示</strong>：<code>rows.length === 0</code> 时显示空态卡片与“添加第一行”入口；删掉最后一行即可看到。</li>
+      <li><strong>错误按标识映射</strong>：错误表是 <code>Map&lt;rowId, fieldErrors&gt;</code>，渲染时按行 id 取错；删除/重排只改序号位置，错误永远落在正确的行上。</li>
+    </ol>
+  </section>
+
+  <p class="footer-note">
+    对应的纯 Python 状态机与 59 项回归测试在仓库 <code>web/dynamicrows.py</code> 与
+    <code>tests/test_dynamicrows_fixes.py</code>，运行 <code>python3 -m pytest -q</code>。
+  </p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- 稳定标识分配器：单调递增，绝不按行数/下标派生 ----------
+  var idSeq = 0;
+  function nextRowId() {
+    idSeq += 1;
+    return 'row-' + String(idSeq).padStart(4, '0');
+  }
+
+  // ---------- 演示数据：10 行、3 段，contact 段收起且含两个空必填 ----------
+  var SECTION_DEFS = [
+    { id: 'basic',   title: '基本信息',   collapsed: false },
+    { id: 'contact', title: '联系方式',   collapsed: true  },
+    { id: 'extra',   title: '补充信息',   collapsed: false }
+  ];
+  var SEED_SPECS = [
+    ['basic', '张三'], ['basic', '李四'], ['basic', '王五'], ['basic', '赵六'],
+    ['contact', ''], ['contact', '13800000000'], ['contact', ''],
+    ['extra', '钱七'], ['extra', '孙八'], ['extra', '周九']
+  ];
+
+  var sections = [];   // {id, title, collapsed}
+  var rows = [];      // {id, sectionId, name}
+  var errorsById = new Map(); // rowId -> {name: message}
+  var addLocked = false;
+  var addUnlockTimer = null;
+
+  var sectionsEl = document.getElementById('sections');
+  var emptyEl = document.getElementById('empty-state');
+  var addBtn = document.getElementById('add-btn');
+  var emptyAddBtn = document.getElementById('empty-add');
+  var bannerEl = document.getElementById('banner');
+  var payloadOut = document.getElementById('payload-out');
+  var formEl = document.getElementById('dfr-form');
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function showBanner(kind, text) {
+    bannerEl.hidden = false;
+    bannerEl.className = 'banner ' + kind;
+    bannerEl.textContent = text;
+  }
+  function clearBanner() {
+    bannerEl.hidden = true;
+    bannerEl.textContent = '';
+  }
+
+  function seed() {
+    idSeq = 0;
+    sections = SECTION_DEFS.map(function (s) { return { id: s.id, title: s.title, collapsed: s.collapsed }; });
+    rows = SEED_SPECS.map(function (spec) {
+      return { id: nextRowId(), sectionId: spec[0], name: spec[1] };
+    });
+    errorsById = new Map();
+    clearBanner();
+    payloadOut.textContent = '尚未提交';
+    render();
+  }
+
+  // ---------- 渲染：key 语义 = 稳定 row.id；序号按位置现算 ----------
+  function render() {
+    var hasRows = rows.length > 0;
+    emptyEl.hidden = hasRows;
+    sectionsEl.style.display = hasRows ? '' : 'none';
+
+    var html = '';
+    sections.forEach(function (section) {
+      var memberRows = rows.filter(function (r) { return r.sectionId === section.id; });
+      if (memberRows.length === 0 && hasRows) {
+        // 段本身仍展示（可能刚被删空），保持结构稳定。
+      }
+      var collapsedClass = section.collapsed ? ' collapsed' : '';
+      html += '<section class="section-card' + collapsedClass + '" data-section="' + escapeHtml(section.id) + '">';
+      html += '<button type="button" class="section-head" data-action="toggle-section" data-section="' + escapeHtml(section.id) + '" aria-expanded="' + (!section.collapsed) + '">';
+      html += '<span class="chevron">▼</span><span>' + escapeHtml(section.title) + '</span>';
+      html += '<span class="section-meta">' + memberRows.length + ' 行' + (section.collapsed ? ' · 已收起（校验不跳过）' : '') + '</span>';
+      html += '</button>';
+      html += '<div class="section-body">';
+      memberRows.forEach(function (row) {
+        var seq = rows.indexOf(row) + 1; // 序号永远按当前位置重排
+        var fieldErrors = errorsById.get(row.id) || {};
+        var nameError = fieldErrors.name || '';
+        html += renderRow(row, seq, nameError);
+      });
+      html += '</div></section>';
+    });
+
+    // 没有归属到已知分段的行（例如空态下直接添加）放到“未分组”。
+    var orphans = rows.filter(function (r) {
+      return !sections.some(function (s) { return s.id === r.sectionId; });
+    });
+    if (orphans.length > 0) {
+      html += '<section class="section-card"><div class="section-body">';
+      orphans.forEach(function (row) {
+        var seq = rows.indexOf(row) + 1;
+        var fieldErrors = errorsById.get(row.id) || {};
+        html += renderRow(row, seq, fieldErrors.name || '');
+      });
+      html += '</div></section>';
+    }
+
+    sectionsEl.innerHTML = html;
+
+    addBtn.disabled = addLocked;
+    addBtn.textContent = addLocked ? '添加中…' : '＋ 添加一行';
+  }
+
+  function renderRow(row, seq, nameError) {
+    var invalidClass = nameError ? ' invalid' : '';
+    var html = '<article class="row-card" data-row-id="' + escapeHtml(row.id) + '">';
+    html += '<div class="row-seq"><span class="seq-badge">' + seq + '</span>';
+    html += '<span class="row-id" title="稳定标识（不作为序号）">' + escapeHtml(row.id) + '</span></div>';
+    html += '<div class="row-fields">';
+    html += '<label class="field-label" for="input-' + escapeHtml(row.id) + '-name">名称<span class="req">*</span></label>';
+    html += '<input id="input-' + escapeHtml(row.id) + '-name" class="field-input' + invalidClass +
+            '" data-field="name" data-row-id="' + escapeHtml(row.id) +
+            '" value="' + escapeHtml(row.name) + '" placeholder="请输入名称" autocomplete="off">';
+    html += '</div>';
+    html += '<div class="field-error">' + (nameError ? escapeHtml(nameError) : '') + '</div>';
+    html += '<div class="row-actions"><button type="button" class="btn btn-danger-ghost" data-action="delete-row" data-id="' + escapeHtml(row.id) + '">删除</button></div>';
+    html += '</article>';
+    return html;
+  }
+
+  // ---------- 修复 4：单次触发添加（激活锁 + 按钮禁用 + 冷却） ----------
+  function addRowOnce() {
+    if (addLocked) {
+      showBanner('info', '检测到重复点击：本次突发只添加一行，重复触发已合并。');
+      return;
+    }
+    addLocked = true;
+    addBtn.disabled = true;
+    var last = rows[rows.length - 1];
+    var sectionId = last ? last.sectionId : (sections[0] ? sections[0].id : null);
+    var row = { id: nextRowId(), sectionId: sectionId, name: '' };
+    rows.push(row);
+    render();
+    clearTimeout(addUnlockTimer);
+    addUnlockTimer = setTimeout(function () {
+      addLocked = false;
+      addBtn.disabled = false;
+    }, 300);
+    // 聚焦新行输入框（结构性渲染后按稳定 id 找回）。
+    var input = document.getElementById('input-' + row.id + '-name');
+    if (input) input.focus();
+  }
+
+  // ---------- 修复 1/2/6：按 id 删除、序号自动重排、错误随 id 移除 ----------
+  function deleteRow(id) {
+    rows = rows.filter(function (r) { return r.id !== id; });
+    errorsById.delete(id);
+    clearBanner();
+    render();
+    if (rows.length === 0) {
+      showBanner('info', '已删除最后一行：页面显示空态，可点击“添加第一行”重新开始。');
+      emptyAddBtn.focus();
+    }
+  }
+
+  function toggleSection(sectionId) {
+    var section = sections.filter(function (s) { return s.id === sectionId; })[0];
+    if (!section) return;
+    section.collapsed = !section.collapsed;
+    render();
+  }
+
+  // ---------- 修复 3：全量校验（折叠不过滤）+ 修复 6：错误按 id 映射 ----------
+  function validateAll() {
+    var nextErrors = new Map();
+    rows.forEach(function (row) {
+      var fieldErrors = {};
+      if (!row.name || !String(row.name).trim()) {
+        fieldErrors.name = '名称不能为空';
+      }
+      if (Object.keys(fieldErrors).length > 0) nextErrors.set(row.id, fieldErrors);
+    });
+    return { errors: nextErrors, checkedRows: rows.length, checkedFields: rows.length };
+  }
+
+  function onSubmit(event) {
+    event.preventDefault();
+    var report = validateAll();
+    errorsById = report.errors;
+
+    // 含错误的收起段自动展开，让错误行可见。
+    var expanded = [];
+    report.errors.forEach(function (_fields, rowId) {
+      var row = rows.filter(function (r) { return r.id === rowId; })[0];
+      if (!row) return;
+      var section = sections.filter(function (s) { return s.id === row.sectionId; })[0];
+      if (section && section.collapsed) {
+        section.collapsed = false;
+        if (expanded.indexOf(section.id) === -1) expanded.push(section.id);
+      }
+    });
+
+    render();
+
+    if (report.errors.size > 0) {
+      var ids = Array.from(report.errors.keys());
+      showBanner('error',
+        '提交被拦截：' + report.errors.size + ' 行必填项为空（已全量校验 ' +
+        report.checkedRows + ' 行，包含收起段' + (expanded.length ? '，已自动展开：' + expanded.join('、') : '') +
+        '）。错误按行标识定位，删除/排序不会错位。');
+      payloadOut.textContent = '（校验未通过，未发出任何载荷；空值不会提交）';
+      var firstId = ids[0];
+      var card = sectionsEl.querySelector('[data-row-id="' + cssEscape(firstId) + '"]');
+      if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    // 全部通过：载荷包含所有行（含收起段），每行带稳定 id。
+    var payload = {
+      form: 'dynamic-rows',
+      version: 1,
+      submittedAt: new Date().toISOString(),
+      rows: rows.map(function (r) {
+        return { id: r.id, sectionId: r.sectionId, fields: { name: r.name } };
+      })
+    };
+    payloadOut.textContent = JSON.stringify(payload, null, 2);
+    showBanner('success', '校验通过：已提交全部 ' + rows.length + ' 行（含收起段），每行使用稳定标识。');
+  }
+
+  function cssEscape(value) {
+    return String(value).replace(/["\\]/g, '\\$&');
+  }
+
+  // ---------- 事件绑定（事件委托，结构重渲染后依然有效） ----------
+  addBtn.addEventListener('click', addRowOnce);
+  emptyAddBtn.addEventListener('click', addRowOnce);
+  document.getElementById('reset-btn').addEventListener('click', seed);
+  formEl.addEventListener('submit', onSubmit);
+
+  sectionsEl.addEventListener('click', function (event) {
+    var actionEl = event.target.closest ? event.target.closest('[data-action]') : null;
+    if (!actionEl || !sectionsEl.contains(actionEl)) return;
+    var action = actionEl.getAttribute('data-action');
+    if (action === 'toggle-section') {
+      toggleSection(actionEl.getAttribute('data-section'));
+    } else if (action === 'delete-row') {
+      deleteRow(actionEl.getAttribute('data-id'));
+    }
+  });
+
+  // 输入只更新状态与清错，不做整表重渲染，避免光标跳动；绑定按 data-row-id。
+  sectionsEl.addEventListener('input', function (event) {
+    var input = event.target;
+    if (!input || input.getAttribute('data-field') !== 'name') return;
+    var rowId = input.getAttribute('data-row-id');
+    var row = rows.filter(function (r) { return r.id === rowId; })[0];
+    if (!row) return;
+    row.name = input.value;
+    var fieldErrors = errorsById.get(rowId);
+    if (fieldErrors && fieldErrors.name) {
+      delete fieldErrors.name;
+      if (Object.keys(fieldErrors).length === 0) errorsById.delete(rowId);
+      input.classList.remove('invalid');
+      var card = input.closest('.row-card');
+      var errorEl = card ? card.querySelector('.field-error') : null;
+      if (errorEl) errorEl.textContent = '';
+    }
+  });
+
+  seed();
+})();
+</script>
+</body>
+</html>
